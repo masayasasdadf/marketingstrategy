@@ -1,34 +1,32 @@
 "use client";
 
 import { useState } from "react";
-import IdeaForm from "@/components/IdeaForm";
-import MeetingTimeline from "@/components/MeetingTimeline";
-import LoadingMeeting from "@/components/LoadingMeeting";
-import { MeetingInput, MeetingResult } from "@/lib/meeting/types";
+import VerdictCard from "@/components/stock/VerdictCard";
+import StockMetrics from "@/components/stock/StockMetrics";
+import { StockResult } from "@/lib/stock/types";
+
+const EXAMPLES = ["Apple", "Tesla", "トヨタ", "NVIDIA", "7203.T"];
 
 export default function Home() {
+  const [query, setQuery] = useState("");
   const [isLoading, setIsLoading] = useState(false);
-  const [result, setResult] = useState<MeetingResult | null>(null);
+  const [result, setResult] = useState<StockResult | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const handleSubmit = async (input: MeetingInput) => {
+  const handleSubmit = async (q = query) => {
+    if (!q.trim()) return;
     setIsLoading(true);
     setResult(null);
     setError(null);
 
     try {
-      const res = await fetch("/api/meeting", {
+      const res = await fetch("/api/stock", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(input),
+        body: JSON.stringify({ query: q.trim() }),
       });
-
       const data = await res.json();
-
-      if (!res.ok) {
-        throw new Error(data.error || "会議の実行中にエラーが発生しました。");
-      }
-
+      if (!res.ok) throw new Error(data.error || "エラーが発生しました。");
       setResult(data);
     } catch (err) {
       setError(err instanceof Error ? err.message : "予期しないエラーが発生しました。");
@@ -40,107 +38,160 @@ export default function Home() {
   const handleReset = () => {
     setResult(null);
     setError(null);
+    setQuery("");
   };
 
   return (
-    <div className="min-h-screen bg-white">
+    <div className="min-h-screen bg-gray-50">
       {/* Header */}
-      <header className="border-b border-gray-200 bg-white sticky top-0 z-10">
-        <div className="max-w-4xl mx-auto px-4 py-4">
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 bg-gray-900 rounded flex items-center justify-center">
-              <span className="text-white text-sm font-bold">A</span>
+      <header className="bg-white border-b border-gray-200 sticky top-0 z-10">
+        <div className="max-w-2xl mx-auto px-4 py-3 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <div className="w-8 h-8 bg-gray-900 rounded-lg flex items-center justify-center">
+              <span className="text-white text-sm font-bold">株</span>
             </div>
             <div>
-              <h1 className="text-lg font-bold text-gray-900 leading-tight">
-                Akatsuki AIマーケティング部
-              </h1>
-              <p className="text-xs text-gray-500">
-                複数のAI専門家が反論・再反論を重ね、最終決議を出すマーケティング会議室
-              </p>
+              <div className="text-sm font-bold text-gray-900">AI株判定くん</div>
+              <div className="text-xs text-gray-400 hidden sm:block">初心者向け株式投資判断ツール</div>
             </div>
           </div>
+          {result && (
+            <button
+              onClick={handleReset}
+              className="text-xs border border-gray-300 text-gray-600 px-3 py-1.5 rounded-lg hover:bg-gray-50"
+            >
+              別の銘柄を調べる
+            </button>
+          )}
         </div>
       </header>
 
-      <main className="max-w-4xl mx-auto px-4 py-8">
+      <main className="max-w-2xl mx-auto px-4 py-6">
+        {/* Search */}
         {!result && !isLoading && (
-          <div className="space-y-8">
+          <div className="space-y-6">
             {/* Hero */}
-            <div className="text-center space-y-4 py-8">
-              <h2 className="text-3xl font-bold text-gray-900">
-                AIが本気で議論する<br />マーケティング会議
-              </h2>
-              <p className="text-gray-600 max-w-2xl mx-auto leading-relaxed">
-                戦略家・理論家・ブランド経営者の3名のAI専門家が18回の発言を経て相互反論。
-                議長AIが最終的に採用戦略・ターゲット・コンセプト・30日実行計画・KPIまで決議します。
+            <div className="text-center pt-4 pb-2">
+              <div className="text-5xl mb-3">🤖📊</div>
+              <h1 className="text-2xl font-black text-gray-900 mb-2">
+                この株、買っていい？
+              </h1>
+              <p className="text-sm text-gray-500 leading-relaxed max-w-sm mx-auto">
+                銘柄名かティッカーを入力するだけ。<br />
+                AIがテクニカル＋ファンダメンタルを分析して<br />
+                <strong className="text-gray-700">「買い・様子見・売り」</strong>を判定します。
               </p>
+            </div>
 
-              <div className="flex flex-wrap justify-center gap-3 pt-2">
+            {/* Search box */}
+            <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-5">
+              <label className="block text-sm font-semibold text-gray-700 mb-2">
+                銘柄名またはティッカーシンボル
+              </label>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && handleSubmit()}
+                  placeholder="例: Apple、AAPL、トヨタ、7203.T"
+                  className="flex-1 border border-gray-300 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-gray-900 focus:border-transparent"
+                  disabled={isLoading}
+                />
+                <button
+                  onClick={() => handleSubmit()}
+                  disabled={isLoading || !query.trim()}
+                  className="bg-gray-900 text-white px-5 py-3 rounded-xl text-sm font-bold hover:bg-gray-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                >
+                  分析
+                </button>
+              </div>
+
+              <div className="mt-3">
+                <div className="text-xs text-gray-400 mb-2">よく使われる銘柄：</div>
+                <div className="flex flex-wrap gap-2">
+                  {EXAMPLES.map((ex) => (
+                    <button
+                      key={ex}
+                      onClick={() => { setQuery(ex); handleSubmit(ex); }}
+                      className="text-xs bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-1.5 rounded-lg transition-colors"
+                    >
+                      {ex}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {error && (
+              <div className="bg-red-50 border border-red-200 rounded-xl p-4 text-red-700 text-sm">
+                <strong>エラー：</strong> {error}
+              </div>
+            )}
+
+            {/* How it works */}
+            <div className="bg-white rounded-2xl border border-gray-200 p-5">
+              <h2 className="text-sm font-bold text-gray-700 mb-3">📖 どうやって判定してるの？</h2>
+              <div className="space-y-2">
                 {[
-                  { icon: "⚔️", name: "戦略家A", desc: "勝ち筋・インサイト" },
-                  { icon: "📊", name: "理論家B", desc: "STP・4P・市場分析" },
-                  { icon: "🏨", name: "ブランド経営者C", desc: "体験設計・ブランド" },
-                  { icon: "🎯", name: "議長", desc: "最終決議" },
-                ].map((p) => (
-                  <div key={p.name} className="flex items-center gap-2 bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 text-sm">
-                    <span>{p.icon}</span>
+                  { icon: "📡", title: "リアルタイムデータ取得", desc: "Yahoo Financeから最新の株価・出来高・指標を取得" },
+                  { icon: "📐", title: "テクニカル分析", desc: "RSI・移動平均・52週レンジなどで相場の勢いを判断" },
+                  { icon: "🤖", title: "AI総合判定", desc: "テクニカル＋ファンダメンタルを組み合わせてAIが日本語で解説" },
+                ].map((step) => (
+                  <div key={step.title} className="flex items-start gap-3">
+                    <span className="text-xl">{step.icon}</span>
                     <div>
-                      <div className="font-semibold text-gray-800">{p.name}</div>
-                      <div className="text-xs text-gray-500">{p.desc}</div>
+                      <div className="text-xs font-bold text-gray-700">{step.title}</div>
+                      <div className="text-xs text-gray-500">{step.desc}</div>
                     </div>
                   </div>
                 ))}
               </div>
             </div>
+          </div>
+        )}
 
-            {error && (
-              <div className="bg-red-50 border border-red-200 rounded-lg p-4 text-red-700 text-sm">
-                <strong>エラーが発生しました：</strong> {error}
-              </div>
-            )}
-
-            <div className="bg-white border border-gray-200 rounded-xl p-6 shadow-sm">
-              <h3 className="text-lg font-bold text-gray-900 mb-6">アイデアを入力する</h3>
-              <IdeaForm onSubmit={handleSubmit} isLoading={isLoading} />
+        {/* Loading */}
+        {isLoading && (
+          <div className="text-center py-20 space-y-4">
+            <div className="text-5xl animate-bounce">🔍</div>
+            <div className="text-base font-bold text-gray-700">分析中...</div>
+            <div className="text-sm text-gray-400">株価データを取得してAIが分析しています</div>
+            <div className="flex justify-center gap-1 mt-4">
+              {["データ取得", "テクニカル分析", "AI判定"].map((step, i) => (
+                <div key={step} className="flex items-center gap-1">
+                  <div className="text-xs text-gray-400 animate-pulse" style={{ animationDelay: `${i * 0.3}s` }}>
+                    {step}
+                  </div>
+                  {i < 2 && <span className="text-gray-300 text-xs">→</span>}
+                </div>
+              ))}
             </div>
           </div>
         )}
 
-        {isLoading && <LoadingMeeting />}
-
+        {/* Result */}
         {result && !isLoading && (
-          <div className="space-y-8">
-            <div className="flex items-center justify-between">
-              <div>
-                <h2 className="text-xl font-bold text-gray-900">会議結果</h2>
-                <p className="text-sm text-gray-500">{result.messages.length}件の発言 · 全ラウンド完了</p>
-              </div>
+          <div className="space-y-4">
+            <VerdictCard analysis={result.analysis} />
+            <StockMetrics data={result.stockData} />
+
+            <div className="text-center pt-4">
               <button
                 onClick={handleReset}
-                className="border border-gray-300 text-gray-700 px-4 py-2 rounded-lg text-sm font-medium hover:bg-gray-50 transition-colors"
+                className="bg-gray-900 text-white px-8 py-3 rounded-xl font-bold hover:bg-gray-700 transition-colors text-sm"
               >
-                新しい会議を始める
-              </button>
-            </div>
-
-            <MeetingTimeline messages={result.messages} finalDecision={result.finalDecision} />
-
-            <div className="text-center pt-8 border-t border-gray-200">
-              <button
-                onClick={handleReset}
-                className="bg-gray-900 text-white px-8 py-3 rounded-lg font-semibold hover:bg-gray-700 transition-colors"
-              >
-                新しい会議を始める
+                別の銘柄を調べる
               </button>
             </div>
           </div>
         )}
       </main>
 
-      <footer className="border-t border-gray-200 mt-16 py-8">
-        <div className="max-w-4xl mx-auto px-4 text-center text-xs text-gray-400">
-          Akatsuki AIマーケティング部 — AI会議の結果は参考情報です。最終的な判断は人間が行ってください。
+      <footer className="border-t border-gray-200 mt-12 py-6">
+        <div className="max-w-2xl mx-auto px-4 text-center text-xs text-gray-400 space-y-1">
+          <div>AI株判定くん — 投資判断はあくまでも参考情報です</div>
+          <div>投資は自己責任で行ってください。過去の実績は将来を保証しません。</div>
         </div>
       </footer>
     </div>
